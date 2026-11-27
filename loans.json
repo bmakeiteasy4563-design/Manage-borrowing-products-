@@ -59,8 +59,9 @@
       "note": null,
       "image": "images/mwyvxuwnt984t.jpg",
       "id": "mwyvxwpysz4qw",
-      "status": "borrowed",
-      "dateReturned": null
+      "status": "returned",
+      "dateReturned": "2026-11-27",
+      "returnImage": "images/mwyvycao1smlh.jpg"
     }
   ]
 }
