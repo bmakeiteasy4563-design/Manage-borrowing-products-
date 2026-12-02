@@ -76,6 +76,20 @@
       "id": "mx61haby66ra2",
       "status": "borrowed",
       "dateReturned": null
+    },
+    {
+      "item": "Magnesium",
+      "qty": 72,
+      "unit": "ขวด",
+      "borrower": "mies",
+      "lender": "พี่นก",
+      "dateBorrowed": "2026-12-02",
+      "dueDate": null,
+      "note": "พี่นก Healty Club",
+      "image": "images/mx61ix81hcp7r.jpg",
+      "id": "mx61iz6t16or3",
+      "status": "borrowed",
+      "dateReturned": null
     }
   ]
 }
