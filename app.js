@@ -69,6 +69,21 @@
     };
     img.src = imgSrc(path);
   }
+  // ---- การคืนแบบแบ่งบางส่วน: r.returns = [{id, qty, date, image}] (รายการเก่าที่คืนทั้งก้อนจะถูกแปลงให้อัตโนมัติ) ----
+  function getReturns(r) {
+    if (r.returns) return r.returns;
+    if (r.status === 'returned') return [{ id: r.id + '-r0', qty: r.qty, date: r.dateReturned, image: r.returnImage || null }];
+    return [];
+  }
+  function returnedQty(r) { return getReturns(r).reduce(function (a, e) { return a + (Number(e.qty) || 0); }, 0); }
+  function remainingQty(r) { return Math.max(0, r.qty - returnedQty(r)); }
+  function normalize(x) { return Object.assign({}, x, { returns: getReturns(x).map(function (e) { return Object.assign({}, e); }), returnImage: null }); }
+  function recalc(x) {
+    var done = returnedQty(x) >= x.qty, last = null;
+    x.returns.forEach(function (e) { if (e.date && (!last || e.date > last)) last = e.date; });
+    x.status = done ? 'returned' : 'borrowed'; x.dateReturned = done ? last : null; x.returnImage = null;
+    return x;
+  }
   function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
   // อ่านไฟล์ล่าสุด: เจ้าของอ่านผ่าน API (สดเสมอ) ผู้ยืมอ่านผ่านหน้าเว็บ
@@ -128,7 +143,8 @@
       listEl.appendChild(e); return;
     }
     function buildCard(r) {
-      var c = el('div', 'item' + (r.status === 'returned' ? ' returned' : ''));
+      var rets = getReturns(r), part = r.status !== 'returned' && rets.length > 0;
+      var c = el('div', 'item' + (r.status === 'returned' ? ' returned' : '') + (part ? ' partial' : ''));
       var top = el('div', 'top');
       if (r.image) {
         var th = el('img', 'thumb'); th.alt = r.item; th.loading = 'lazy';
@@ -136,10 +152,12 @@
         loadImg(th, r.image); top.appendChild(th);
       }
       top.appendChild(el('h3', 'name', r.item));
-      top.appendChild(el('div', 'stamp', r.status === 'returned' ? 'คืนแล้ว' : 'ยืมอยู่'));
+      top.appendChild(el('div', 'stamp', r.status === 'returned' ? 'คืนแล้ว' : (part ? 'คืนบางส่วน' : 'ยืมอยู่')));
       c.appendChild(top);
       var m = el('div', 'meta');
-      m.appendChild(field('จำนวน', r.qty + ' ' + (r.unit || 'ชิ้น')));
+      var un = ' ' + (r.unit || 'ชิ้น');
+      m.appendChild(field('จำนวน', r.qty + un));
+      if (part) { m.appendChild(field('คืนแล้ว', returnedQty(r) + ' / ' + r.qty + un)); m.appendChild(field('ค้างคืน', remainingQty(r) + un, 'overdue')); }
       m.appendChild(field('ผู้ยืม', r.borrower));
       if (r.lender) m.appendChild(field('ผู้ให้ยืม', r.lender));
       if (r.batchId) { var nb = loans.filter(function (x) { return x.batchId === r.batchId; }).length; if (nb > 1) m.appendChild(field('ยืมพร้อมกัน', nb + ' รายการ')); }
@@ -148,20 +166,33 @@
         var late = r.status !== 'returned' && r.dueDate < today();
         m.appendChild(field('กำหนดคืน', fmt(r.dueDate) + (late ? ' (เลยกำหนด)' : ''), late ? 'overdue' : ''));
       }
-      if (r.status === 'returned' && r.dateReturned) m.appendChild(field('คืนเมื่อ', fmt(r.dateReturned)));
+      if (r.status === 'returned' && r.dateReturned) m.appendChild(field('คืนครบเมื่อ', fmt(r.dateReturned)));
       c.appendChild(m);
-      if (r.returnImage) {
-        var rr = el('div', 'retrow'); rr.appendChild(el('span', null, 'หลักฐานการคืน'));
-        var rt = el('img', 'thumb'); rt.alt = 'หลักฐานการคืน ' + r.item; rt.loading = 'lazy';
-        rt.onclick = function () { $('viewer-img').src = rt.src; viewer.showModal(); };
-        loadImg(rt, r.returnImage); rr.appendChild(rt); c.appendChild(rr);
+      if (rets.length) {
+        var rl = el('div', 'retlist'); rl.appendChild(el('div', 'rethead', 'ประวัติการคืน (' + rets.length + ' ครั้ง)'));
+        rets.slice().sort(function (a, b) { return (a.date || '') > (b.date || '') ? 1 : -1; }).forEach(function (e) {
+          var row = el('div', 'retrow');
+          row.appendChild(el('span', 'retinfo', fmt(e.date) + ' · คืน ' + e.qty + un));
+          if (e.image) {
+            var rt = el('img', 'thumb'); rt.alt = 'หลักฐานการคืน ' + r.item; rt.loading = 'lazy';
+            rt.onclick = function () { $('viewer-img').src = rt.src; viewer.showModal(); };
+            loadImg(rt, e.image); row.appendChild(rt);
+          }
+          if (canEdit) {
+            var eb = el('button', 'ghost sm', 'แก้ไข'); eb.onclick = function () { openReturn(r, e); }; row.appendChild(eb);
+            var cb = el('button', 'danger sm', 'ยกเลิก'); cb.onclick = function () { cancelReturn(r, e); }; row.appendChild(cb);
+          }
+          rl.appendChild(row);
+        });
+        c.appendChild(rl);
       }
       if (r.note) c.appendChild(el('div', 'note', 'หมายเหตุ: ' + r.note));
       if (canEdit) {
         var a = el('div', 'actions');
-        var t = el('button', r.status === 'returned' ? 'ghost' : 'ok', r.status === 'returned' ? 'ยกเลิกการคืน' : 'คืนแล้ว');
-        t.onclick = function () { toggle(r); }; a.appendChild(t);
-        if (r.status === 'returned') { var rb = el('button', 'ghost', r.returnImage ? 'รูปตอนคืน' : '+ รูปตอนคืน'); rb.onclick = function () { openReturn(r); }; a.appendChild(rb); }
+        if (r.status !== 'returned') {
+          var t = el('button', 'ok', part ? 'คืนเพิ่ม' : 'คืนสินค้า');
+          t.onclick = function () { openReturn(r, null); }; a.appendChild(t);
+        }
         var ed = el('button', 'ghost', 'แก้ไข'); ed.onclick = function () { openForm(r); }; a.appendChild(ed);
         var del = el('button', 'danger right', 'ลบ');
         del.onclick = function () { if (confirm('ลบรายการ "' + r.item + '" ?')) remove(r); };
@@ -207,33 +238,38 @@
 
   function fail() { alert('บันทึกไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตหรือสิทธิ์ของ token'); }
 
-  async function toggle(r) {
-    if (r.status !== 'returned') { openReturn(r); return; }
-    if (r.returnImage && !confirm('ยกเลิกการคืนจะลบรูปหลักฐานการคืนด้วย ต้องการดำเนินการต่อหรือไม่?')) return;
+  async function cancelReturn(r, e) {
+    if (!confirm('ยกเลิกการคืน ' + e.qty + ' ' + (r.unit || 'ชิ้น') + ' ของ \"' + r.item + '\" ?' + (e.image ? '\n(รูปหลักฐานของการคืนครั้งนี้จะถูกลบด้วย)' : ''))) return;
     try {
-      await mutate(function (l) { return l.map(function (x) { return x.id === r.id ? Object.assign({}, x, { status: 'borrowed', dateReturned: null, returnImage: null }) : x; }); });
-      deleteImage(r.returnImage);
-    } catch (e) { fail(); }
+      await mutate(function (l) { return l.map(function (x) { if (x.id !== r.id) return x; var n = normalize(x); n.returns = n.returns.filter(function (y) { return y.id !== e.id; }); return recalc(n); }); });
+      deleteImage(e.image);
+    } catch (err) { fail(); }
   }
   async function remove(r) {
-    try { await mutate(function (l) { return l.filter(function (x) { return x.id !== r.id; }); }); deleteImage(r.image); deleteImage(r.returnImage); } catch (e) { fail(); }
+    try { await mutate(function (l) { return l.filter(function (x) { return x.id !== r.id; }); }); deleteImage(r.image); getReturns(r).forEach(function (e) { deleteImage(e.image); }); } catch (e) { fail(); }
   }
 
   // ---- บันทึกการคืน + รูปหลักฐาน ----
-  var retDlg = $('retdlg'), retRec = null, retPending = null, retRemove = false, retCurrent = null;
+  var retDlg = $('retdlg'), retRec = null, retEntry = null, retMax = 0, retPending = null, retRemove = false, retCurrent = null;
   function showRetPrev(src, path) {
     var p = $('rt-prev'); p.hidden = !src; $('rt-rm').hidden = !src;
     $('rt-btn').textContent = src ? '📷 เปลี่ยนรูป' : '📷 ถ่ายรูป / เลือกรูป';
     if (!src) { p.removeAttribute('src'); return; }
     if (path) loadImg(p, path); else { p.onerror = null; p.src = src; }
   }
-  function openReturn(r) {
-    retRec = r; retPending = null; retRemove = false; retCurrent = r.returnImage || null;
-    $('rt-item').textContent = r.item + ' (' + r.qty + ' ' + (r.unit || 'ชิ้น') + ') · ผู้ยืม ' + r.borrower;
-    $('rt-date').value = r.dateReturned || today(); $('rt-file').value = ''; $('rt-err').textContent = '';
+  function openReturn(r, entry) {
+    retRec = r; retEntry = entry || null; retPending = null; retRemove = false; retCurrent = entry ? (entry.image || null) : null;
+    var un = ' ' + (r.unit || 'ชิ้น');
+    retMax = remainingQty(r) + (entry ? Number(entry.qty) || 0 : 0);
+    $('rt-title').textContent = entry ? 'แก้ไขการคืน' : 'บันทึกการคืน';
+    $('rt-item').textContent = r.item + ' · ผู้ยืม ' + r.borrower + ' · ยืม ' + r.qty + un + ' · คืนแล้ว ' + (returnedQty(r) - (entry ? Number(entry.qty) || 0 : 0)) + un;
+    $('rt-qty').value = entry ? entry.qty : retMax; $('rt-qty').max = retMax;
+    $('rt-max').textContent = 'คืนได้สูงสุด ' + retMax + un;
+    $('rt-date').value = entry ? (entry.date || today()) : today(); $('rt-file').value = ''; $('rt-err').textContent = '';
     showRetPrev(retCurrent ? imgSrc(retCurrent) : null, retCurrent);
     retDlg.showModal();
   }
+  $('rt-all').onclick = function () { $('rt-qty').value = retMax; };
   $('rt-btn').onclick = function () { $('rt-file').click(); };
   $('rt-file').onchange = async function () {
     var f = this.files && this.files[0]; if (!f) return;
@@ -243,15 +279,26 @@
   $('rt-rm').onclick = function () { retPending = null; retRemove = true; $('rt-file').value = ''; showRetPrev(null); };
   $('rt-cancel').onclick = function () { retDlg.close(); };
   $('rt-save').onclick = async function () {
-    var date = $('rt-date').value;
+    var date = $('rt-date').value, qty = parseInt($('rt-qty').value, 10);
+    if (!qty || qty < 1) { $('rt-err').textContent = 'กรอกจำนวนที่คืนอย่างน้อย 1'; return; }
+    if (qty > retMax) { $('rt-err').textContent = 'คืนได้ไม่เกิน ' + retMax + ' ' + (retRec.unit || 'ชิ้น'); return; }
     if (!date) { $('rt-err').textContent = 'กรอกวันที่คืน'; return; }
-    var btn = $('rt-save'), newPath = null, patch = { status: 'returned', dateReturned: date };
+    var btn = $('rt-save'), newPath = null, id = retRec.id, eid = retEntry ? retEntry.id : null;
     btn.disabled = true; btn.textContent = 'กำลังบันทึก…';
     try {
-      if (retPending) { newPath = await uploadImage(retPending); patch.returnImage = newPath; }
-      else if (retRemove) patch.returnImage = null;
-      var id = retRec.id;
-      await mutate(function (l) { return l.map(function (x) { return x.id === id ? Object.assign({}, x, patch) : x; }); });
+      if (retPending) newPath = await uploadImage(retPending);
+      await mutate(function (l) {
+        return l.map(function (x) {
+          if (x.id !== id) return x;
+          var n = normalize(x);
+          if (eid) {
+            n.returns = n.returns.map(function (e) { return e.id !== eid ? e : Object.assign({}, e, { qty: qty, date: date, image: newPath ? newPath : (retRemove ? null : e.image) }); });
+          } else {
+            n.returns.push({ id: newId(), qty: qty, date: date, image: newPath });
+          }
+          return recalc(n);
+        });
+      });
       if ((retPending || retRemove) && retCurrent) deleteImage(retCurrent);
     } catch (e) {
       if (newPath) deleteImage(newPath);
@@ -339,19 +386,20 @@
         recs.push(rec);
       }
       var base = editingId ? loans.filter(function (x) { return x.id === editingId; })[0] : null;
+      if (base && recs[0].qty < returnedQty(base)) throw { userMsg: 'จำนวนยืมต้องไม่น้อยกว่าจำนวนที่คืนแล้ว (' + returnedQty(base) + ')' };
       var bid = (base && base.batchId) || (recs.length > 1 ? newId() : null);
       var fresh = editingId ? recs.slice(1) : recs;
-      fresh.forEach(function (rc) { rc.id = newId(); rc.status = 'borrowed'; rc.dateReturned = null; if (bid) rc.batchId = bid; });
+      fresh.forEach(function (rc) { rc.id = newId(); rc.status = 'borrowed'; rc.dateReturned = null; rc.returns = []; if (bid) rc.batchId = bid; });
       if (editingId) {
         if (bid) recs[0].batchId = bid;
-        await mutate(function (l) { return l.map(function (x) { return x.id === editingId ? Object.assign({}, x, recs[0]) : x; }).concat(fresh); });
+        await mutate(function (l) { return l.map(function (x) { return x.id === editingId ? recalc(Object.assign(normalize(x), recs[0])) : x; }).concat(fresh); });
         if ((rows[0].pending || rows[0].remove) && rows[0].current) deleteImage(rows[0].current);
       } else {
         await mutate(function (l) { return l.concat(fresh); });
       }
     } catch (e) {
       uploaded.forEach(deleteImage);
-      $('err').textContent = 'บันทึกไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตหรือสิทธิ์ของ token';
+      $('err').textContent = (e && e.userMsg) || 'บันทึกไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตหรือสิทธิ์ของ token';
       btn.disabled = false; btn.textContent = 'บันทึก'; return;
     }
     btn.disabled = false; btn.textContent = 'บันทึก';
@@ -375,8 +423,8 @@
     canEdit = true; setBadge(); loginDlg.close(); load();
   };
   function sortedLoans() { return loans.slice().sort(function (x, y) { return (y.dateBorrowed || '') > (x.dateBorrowed || '') ? 1 : -1; }); }
-  var HEAD = ['สินค้า', 'จำนวน', 'หน่วย', 'ผู้ยืม', 'ผู้ให้ยืม', 'วันที่ยืม', 'กำหนดคืน', 'สถานะ', 'วันที่คืน', 'หมายเหตุ'];
-  function rowOf(r) { return [r.item || '', r.qty || '', r.unit || '', r.borrower || '', r.lender || '', r.dateBorrowed || '', r.dueDate || '', r.status === 'returned' ? 'คืนแล้ว' : 'ยืมอยู่', r.dateReturned || '', r.note || '']; }
+  var HEAD = ['สินค้า', 'จำนวน', 'หน่วย', 'ผู้ยืม', 'ผู้ให้ยืม', 'วันที่ยืม', 'กำหนดคืน', 'สถานะ', 'คืนแล้ว', 'วันที่คืน', 'หมายเหตุ'];
+  function rowOf(r) { return [r.item || '', r.qty || '', r.unit || '', r.borrower || '', r.lender || '', r.dateBorrowed || '', r.dueDate || '', r.status === 'returned' ? 'คืนแล้ว' : (returnedQty(r) > 0 ? 'คืนบางส่วน' : 'ยืมอยู่'), returnedQty(r) + '/' + r.qty, getReturns(r).map(function (e) { return fmt(e.date) + ' (' + e.qty + ')'; }).join(', '), r.note || '']; }
   function download(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
@@ -388,7 +436,7 @@
     var data = [HEAD].concat(sortedLoans().map(rowOf));
     if (window.XLSX) {
       var ws = XLSX.utils.aoa_to_sheet(data);
-      ws['!cols'] = [{ wch: 28 }, { wch: 8 }, { wch: 8 }, { wch: 16 }, { wch: 20 }, { wch: 12 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 28 }];
+      ws['!cols'] = [{ wch: 28 }, { wch: 8 }, { wch: 8 }, { wch: 16 }, { wch: 20 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 24 }, { wch: 28 }];
       var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'รายการยืม');
       XLSX.writeFile(wb, 'loans-backup-' + today() + '.xlsx');
     } else { // โหลดไลบรารีไม่ได้ (ออฟไลน์) → สำรองเป็น CSV ที่ Excel เปิดได้
@@ -404,7 +452,7 @@
     if (!w) { alert('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต pop-up แล้วลองอีกครั้ง'); return; }
     var rows = sortedLoans().map(function (r) {
       var img = r.image ? '<img src="' + esc(r.image.indexOf('data:') === 0 ? r.image : (localImg[r.image] || new URL(r.image, location.href).href)) + '">' : '';
-      var rimg = r.returnImage ? '<img src="' + esc(localImg[r.returnImage] || new URL(r.returnImage, location.href).href) + '">' : '';
+      var rimg = getReturns(r).filter(function (e) { return e.image; }).map(function (e) { return '<img src="' + esc(localImg[e.image] || new URL(e.image, location.href).href) + '">'; }).join('');
       return '<tr><td class="c">' + img + '</td>' + rowOf(r).map(function (v, i) { return '<td' + (i === 1 ? ' class="c"' : '') + '>' + esc(v) + '</td>'; }).join('') + '<td class="c">' + rimg + '</td></tr>';
     }).join('');
     var open = loans.filter(function (r) { return r.status !== 'returned'; }).length;

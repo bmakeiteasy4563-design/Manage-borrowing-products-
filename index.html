@@ -93,7 +93,13 @@ label{display:block;font-size:13px;color:var(--soft);margin:12px 0 4px}
 .name{flex:1}.top{align-items:center}
 .thumb{width:56px;height:56px;border-radius:14px;object-fit:cover;flex-shrink:0;border:1px solid var(--line);background:var(--field);cursor:zoom-in}
 dialog#dlg,dialog#retdlg{max-height:92vh;overflow:auto}
-.retrow{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;opacity:.9}
+.retlist{margin-top:10px;border-top:1px dashed #8884;padding-top:8px}
+.rethead{font-size:13px;font-weight:600;margin-bottom:4px}
+.retrow{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;flex-wrap:wrap}
+.retinfo{flex:1;min-width:120px}
+button.sm{padding:4px 10px;font-size:12px;min-height:0}
+.item.partial .stamp{background:#FBEBC8;color:#8A5A00}
+@media (prefers-color-scheme:dark){.item.partial .stamp{background:#3D3015;color:#E8C77A}}
 .photo{display:flex;gap:12px;align-items:center}
 .photo img{width:72px;height:72px;border-radius:16px;object-fit:cover;border:1px solid var(--line)}
 .photo .btns{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
@@ -185,8 +191,11 @@ dialog#dlg,dialog#retdlg{max-height:92vh;overflow:auto}
 </dialog>
 
 <dialog id="retdlg">
-  <h2>บันทึกการคืน</h2>
+  <h2 id="rt-title">บันทึกการคืน</h2>
   <p id="rt-item" style="margin-bottom:6px"></p>
+  <label>จำนวนที่คืน</label>
+  <div style="display:flex;gap:8px;align-items:center"><input id="rt-qty" type="number" min="1" inputmode="numeric" style="flex:1"><button type="button" id="rt-all" class="ghost">คืนทั้งหมด</button></div>
+  <div id="rt-max" style="font-size:12px;opacity:.7;margin-top:2px"></div>
   <label>วันที่คืน</label><input id="rt-date" type="date">
   <label>รูปหลักฐานตอนคืน (ถ้ามี)</label>
   <div class="photo">
