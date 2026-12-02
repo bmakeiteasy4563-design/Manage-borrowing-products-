@@ -62,6 +62,20 @@
       "status": "returned",
       "dateReturned": "2026-11-27",
       "returnImage": "images/mwyvycao1smlh.jpg"
+    },
+    {
+      "item": "UC II",
+      "qty": 120,
+      "unit": "ขวด",
+      "borrower": "mies",
+      "lender": "พี่นก",
+      "dateBorrowed": "2026-12-02",
+      "dueDate": null,
+      "note": "ยืมพี่นก healty club",
+      "image": "images/mx61h89bcrfm1.jpg",
+      "id": "mx61haby66ra2",
+      "status": "borrowed",
+      "dateReturned": null
     }
   ]
 }
