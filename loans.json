@@ -90,6 +90,38 @@
       "id": "mx61iz6t16or3",
       "status": "borrowed",
       "dateReturned": null
+    },
+    {
+      "item": "UCII",
+      "qty": 102,
+      "unit": "ขวด",
+      "borrower": "mies",
+      "lender": "คลัง901",
+      "dateBorrowed": "2026-12-04",
+      "dueDate": "2026-12-04",
+      "note": "คืนUCII 4ลัง+6ขวด/Magnesium 8ลัง",
+      "image": "images/mx8v37ts4bqdg.jpg",
+      "id": "mx8v3czw86qcg",
+      "status": "borrowed",
+      "dateReturned": null,
+      "returns": [],
+      "batchId": "mx8v3czvqzndh"
+    },
+    {
+      "item": "Magnesium",
+      "qty": 192,
+      "unit": "ขวด",
+      "borrower": "mies",
+      "lender": "คลัง901",
+      "dateBorrowed": "2026-12-04",
+      "dueDate": "2026-12-04",
+      "note": "คืนUCII 4ลัง+6ขวด/Magnesium 8ลัง",
+      "image": "images/mx8v3akcuz7mr.jpg",
+      "id": "mx8v3czw662s9",
+      "status": "borrowed",
+      "dateReturned": null,
+      "returns": [],
+      "batchId": "mx8v3czvqzndh"
     }
   ]
 }
