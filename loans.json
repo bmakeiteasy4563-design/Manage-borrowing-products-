@@ -102,10 +102,18 @@
       "note": "คืนUCII 4ลัง+6ขวด/Magnesium 8ลัง",
       "image": "images/mx8v37ts4bqdg.jpg",
       "id": "mx8v3czw86qcg",
-      "status": "borrowed",
-      "dateReturned": null,
-      "returns": [],
-      "batchId": "mx8v3czvqzndh"
+      "status": "returned",
+      "dateReturned": "2026-12-04",
+      "returns": [
+        {
+          "id": "mx8v4o6a036ir",
+          "qty": 102,
+          "date": "2026-12-04",
+          "image": "images/mx8v4l8ya7a5r.jpg"
+        }
+      ],
+      "batchId": "mx8v3czvqzndh",
+      "returnImage": null
     },
     {
       "item": "Magnesium",
