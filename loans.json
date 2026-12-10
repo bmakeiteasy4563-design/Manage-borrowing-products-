@@ -138,6 +138,21 @@
       ],
       "batchId": "mx8v3czvqzndh",
       "returnImage": null
+    },
+    {
+      "item": "Magnesium",
+      "qty": 24,
+      "unit": "ขวด",
+      "borrower": "mies",
+      "lender": "mai",
+      "dateBorrowed": "2026-12-10",
+      "dueDate": null,
+      "note": null,
+      "image": "images/mxh92pgwynig7.jpg",
+      "id": "mxh92rxdu71uq",
+      "status": "borrowed",
+      "dateReturned": null,
+      "returns": []
     }
   ]
 }
