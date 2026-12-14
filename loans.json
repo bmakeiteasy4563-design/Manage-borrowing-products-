@@ -153,6 +153,21 @@
       "status": "borrowed",
       "dateReturned": null,
       "returns": []
+    },
+    {
+      "item": "magnesium bisglycinate",
+      "qty": 7,
+      "unit": "ขวด",
+      "borrower": "mies",
+      "lender": "mai",
+      "dateBorrowed": "2026-12-14",
+      "dueDate": null,
+      "note": null,
+      "image": "images/mxnaz3bwojcn5.jpg",
+      "id": "mxnaz5kwczkbh",
+      "status": "borrowed",
+      "dateReturned": null,
+      "returns": []
     }
   ]
 }
